@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const authMiddleware = require('../middleware/auth');
 // Create upload directory if not exists
-const uploadDir = 'public/interviews';
+const uploadDir = path.join(__dirname, '../../public/interviews');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

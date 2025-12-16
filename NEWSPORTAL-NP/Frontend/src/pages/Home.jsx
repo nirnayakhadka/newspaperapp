@@ -8,7 +8,41 @@ function Mukhya() {
   const [error, setError] = useState(null);
 
   // Backend API URL - Update this to match your backend URL
-  const API_URL = 'http://localhost:5000/api/home';
+  const BASE_URL = 'http://localhost:5000';
+  const API_URL = `${BASE_URL}/api/home`;
+
+  // Helper function to construct correct image URL
+  const getImageUrl = (imagePath) => {
+    if (!imagePath) {
+      return 'https://images.pexels.com/photos/518543/pexels-photo-518543.jpeg';
+    }
+
+    // If it's already a full URL, return it
+    if (imagePath.startsWith('http')) {
+      return imagePath;
+    }
+
+    // Extract just the filename from the full path
+    // Handle Windows path: C:\Users\...\backend\public\home\filename.png
+    let filename = imagePath;
+    
+    // If path contains 'public\home\' or 'public/home/', extract everything after it
+    if (imagePath.includes('public\\home\\')) {
+      filename = imagePath.split('public\\home\\')[1];
+    } else if (imagePath.includes('public/home/')) {
+      filename = imagePath.split('public/home/')[1];
+    } else if (imagePath.includes('home\\')) {
+      filename = imagePath.split('home\\')[1];
+    } else if (imagePath.includes('home/')) {
+      filename = imagePath.split('home/')[1];
+    }
+
+    // Remove any leading slashes or backslashes
+    filename = filename.replace(/^[\\\/]+/, '');
+
+    // Construct the URL
+    return `${BASE_URL}/home/${filename}`;
+  };
 
   // Fetch data from backend
   useEffect(() => {
@@ -22,7 +56,14 @@ function Mukhya() {
         }
         
         const data = await response.json();
-        setHomeData(data);
+        
+        // Process images for all items
+        const processedData = data.map(item => ({
+          ...item,
+          image: getImageUrl(item.image)
+        }));
+        
+        setHomeData(processedData);
         setError(null);
       } catch (err) {
         console.error('Error fetching home data:', err);
@@ -116,10 +157,14 @@ function Mukhya() {
           {/* बायाँ ठूलो समाचार */}
           <div className="lg:col-span-3">
             {mainNews && (
-              <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[540px]">
-                <div
-                  className="absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: `url("${mainNews.image || 'https://images.pexels.com/photos/518543/pexels-photo-518543.jpeg'}")` }}
+              <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[540px] group cursor-pointer">
+                <img
+                  src={mainNews.image}
+                  alt={mainNews.title_np}
+                  className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  onError={(e) => {
+                    e.target.src = 'https://images.pexels.com/photos/518543/pexels-photo-518543.jpeg';
+                  }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
                 <div className="absolute bottom-0 p-10 text-white">
@@ -171,10 +216,15 @@ function Mukhya() {
                   key={news.id}
                   className="group cursor-pointer bg-gray-50 rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 border border-gray-200"
                 >
-                  <div
-                    className="h-52 bg-cover bg-center relative"
-                    style={{ backgroundImage: `url(${news.image || 'https://images.pexels.com/photos/235621/pexels-photo-235621.jpeg'})` }}
-                  >
+                  <div className="h-52 relative overflow-hidden">
+                    <img
+                      src={news.image}
+                      alt={news.title_np}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                      onError={(e) => {
+                        e.target.src = 'https://images.pexels.com/photos/235621/pexels-photo-235621.jpeg';
+                      }}
+                    />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
                     <span className="absolute top-3 left-3 bg-red-600 text-white px-3 py-1 rounded text-xs font-bold">
                       {news.tag_np || 'ब्रेकिङ'}
@@ -202,9 +252,13 @@ function Mukhya() {
             {trendingNews.map((trending) => (
               <div key={trending.id} className="group cursor-pointer">
                 <div className="relative rounded-2xl overflow-hidden shadow-2xl h-96 transition-transform duration-300 hover:scale-105">
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center" 
-                    style={{ backgroundImage: `url("${trending.image || 'https://images.pexels.com/photos/2422293/pexels-photo-2422293.jpeg'}")` }} 
+                  <img
+                    src={trending.image}
+                    alt={trending.title_np}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.src = 'https://images.pexels.com/photos/2422293/pexels-photo-2422293.jpeg';
+                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
                   <div className="absolute bottom-8 left-8 text-white">
@@ -226,10 +280,14 @@ function Mukhya() {
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 mt-10">
               <div className="lg:col-span-3">
-                <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[540px]">
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center" 
-                    style={{ backgroundImage: `url("${cultureNews[0].image || 'https://images.pexels.com/photos/2608517/pexels-photo-2608517.jpeg'}")` }} 
+                <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[540px] group cursor-pointer">
+                  <img
+                    src={cultureNews[0].image}
+                    alt={cultureNews[0].title_np}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    onError={(e) => {
+                      e.target.src = 'https://images.pexels.com/photos/2608517/pexels-photo-2608517.jpeg';
+                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"></div>
                   <div className="absolute bottom-0 p-10 text-white">
@@ -269,10 +327,14 @@ function Mukhya() {
             <div className="h-1 w-32 bg-indigo-600 rounded-full"></div>
 
             <div className="mt-10 bg-gray-900 rounded-2xl overflow-hidden shadow-2xl">
-              <div className="relative h-96">
-                <div 
-                  className="absolute inset-0 bg-cover bg-center" 
-                  style={{ backgroundImage: `url("${carouselItems[currentSlide]?.image || 'https://images.pexels.com/photos/1595385/pexels-photo-1595385.jpeg'}")` }} 
+              <div className="relative h-96 overflow-hidden">
+                <img
+                  src={carouselItems[currentSlide]?.image}
+                  alt={carouselItems[currentSlide]?.title_np}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(e) => {
+                    e.target.src = 'https://images.pexels.com/photos/1595385/pexels-photo-1595385.jpeg';
+                  }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/70 to-transparent"></div>
                 <div className="absolute bottom-10 left-10 text-white max-w-2xl">
@@ -292,11 +354,16 @@ function Mukhya() {
                     >
                       {carouselItems.map((item) => (
                         <div key={item.id} className="w-full flex-shrink-0 px-3" style={{ width: "33.333%" }}>
-                          <div
-                            className="h-72 rounded-xl bg-cover bg-center shadow-lg hover:scale-105 transition-transform duration-300 cursor-pointer"
-                            style={{ backgroundImage: `url(${item.image})` }}
-                          >
-                            <div className="h-full bg-gradient-to-t from-black/70 to-transparent rounded-xl flex items-end p-6">
+                          <div className="h-72 rounded-xl overflow-hidden shadow-lg hover:scale-105 transition-transform duration-300 cursor-pointer group">
+                            <img
+                              src={item.image}
+                              alt={item.title_np}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                e.target.src = 'https://images.pexels.com/photos/1595385/pexels-photo-1595385.jpeg';
+                              }}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent rounded-xl flex items-end p-6">
                               <p className="text-white font-bold text-lg">{item.title_np}</p>
                             </div>
                           </div>
@@ -309,14 +376,14 @@ function Mukhya() {
                     <>
                       <button 
                         onClick={prevSlide} 
-                        className="absolute left-5 top-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-transform" 
+                        className="absolute left-5 top-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-transform z-10" 
                       >
                         <ChevronLeft className="text-gray-800" />
                       </button>
 
                       <button 
                         onClick={nextSlide} 
-                        className="absolute right-5 top-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-transform" 
+                        className="absolute right-5 top-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-transform z-10" 
                       >
                         <ChevronRight className="text-gray-800" />
                       </button>

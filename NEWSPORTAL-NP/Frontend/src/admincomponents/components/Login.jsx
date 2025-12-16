@@ -1,480 +1,228 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Save, ImagePlus, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom'; // If using React Router
 
-const API_BASE_URL = 'http://localhost:5000/api/artsandculture';
-
-export default function ArtsCultureManagement() {
-  const [itemsList, setItemsList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
+export default function Login() {
+  const navigate = useNavigate(); // For navigation after login
   const [formData, setFormData] = useState({
-    tag_en: '',
-    tag_np: '',
-    title_en: '',
-    title_np: '',
-    subtitle_en: '',
-    subtitle_np: '',
-    date: new Date().toISOString().split('T')[0],
+    email: '',
+    password: ''
   });
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState(null);
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [authToken, setAuthToken] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
 
-  useEffect(() => {
-    // Get token and user from localStorage
-    const token = localStorage.getItem('token');
-    const userStr = localStorage.getItem('user');
-    
-    if (token) {
-      setAuthToken(token);
-    }
-    
-    if (userStr) {
-      try {
-        setCurrentUser(JSON.parse(userStr));
-      } catch (e) {
-        console.error('Failed to parse user data');
-      }
-    }
-    
-    fetchItems();
-  }, []);
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.location.href = '/kalpaadmin'; // Redirect to login page
-  };
-
-  const fetchItems = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(API_BASE_URL);
-      const data = await response.json();
-      setItemsList(data);
-    } catch (err) {
-      setError('Failed to fetch arts & culture items: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleInputChange = (e) => {
+  const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handlePhotoChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setPhotoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setPhotoPreview(reader.result);
-      reader.readAsDataURL(file);
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+    // Clear errors when user starts typing
+    if (errors[name]) {
+      setErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
+    if (apiError) {
+      setApiError('');
     }
   };
 
-  const openCreateModal = () => {
-    setEditingItem(null);
-    setFormData({
-      tag_en: '',
-      tag_np: '',
-      title_en: '',
-      title_np: '',
-      subtitle_en: '',
-      subtitle_np: '',
-      date: new Date().toISOString().split('T')[0],
-    });
-    setPhotoFile(null);
-    setPhotoPreview(null);
-    setShowModal(true);
-    setError('');
-  };
-
-  const openEditModal = (item) => {
-    setEditingItem(item);
-    setFormData({
-      tag_en: item.tag_en || '',
-      tag_np: item.tag_np || '',
-      title_en: item.title_en || '',
-      title_np: item.title_np || '',
-      subtitle_en: item.subtitle_en || '',
-      subtitle_np: item.subtitle_np || '',
-      date: item.date || new Date().toISOString().split('T')[0],
-    });
-    setPhotoFile(null);
-    setPhotoPreview(item.photo ? `http://localhost:5000/${item.photo}` : null);
-    setShowModal(true);
-    setError('');
+  const validateForm = () => {
+    const newErrors = {};
+    
+    if (!formData.email) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+    } else if (formData.password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+    
+    return newErrors;
   };
 
   const handleSubmit = async () => {
-    setError('');
+    const newErrors = validateForm();
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+
+    setIsLoading(true);
+    setApiError('');
     
-    if (!formData.title_en || !formData.title_np) {
-      setError('Please fill in both titles (English and Nepali)');
-      return;
-    }
-
-    if (!editingItem && !photoFile) {
-      setError('Please select a photo');
-      return;
-    }
-
-    setSubmitting(true);
-
     try {
-      const formDataToSend = new FormData();
-      
-      Object.keys(formData).forEach(key => {
-        if (formData[key]) {
-          formDataToSend.append(key, formData[key]);
-        }
+      const response = await fetch('http://localhost:5000/api/admin/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        })
       });
 
-      if (photoFile) {
-        formDataToSend.append('photo', photoFile);
-      } else if (editingItem && !photoFile) {
-        formDataToSend.append('photo', editingItem.photo);
-      }
-
-      const url = editingItem ? `${API_BASE_URL}/${editingItem.id}` : API_BASE_URL;
-      const method = editingItem ? 'PUT' : 'POST';
-
-      const headers = {};
-      if (authToken) {
-        headers['Authorization'] = `Bearer ${authToken}`;
-      }
-
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: formDataToSend,
-      });
-
-      if (response.status === 401) {
-        setError('Session expired. Please login again.');
-        setTimeout(() => handleLogout(), 2000);
-        return;
-      }
+      const data = await response.json();
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to save item');
+        throw new Error(data.message || 'Login failed');
       }
 
-      await fetchItems();
-      setShowModal(false);
-    } catch (err) {
-      setError(err.message);
+      // Store token and user info in localStorage
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+
+      // Show success message
+      console.log('Login successful:', data);
+      
+      // Redirect to dashboard
+      navigate('/kalpaadmin/dashboard'); // Change to your dashboard route
+      
+    } catch (error) {
+      console.error('Login error:', error);
+      setApiError(error.message || 'Login failed. Please try again.');
     } finally {
-      setSubmitting(false);
+      setIsLoading(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this arts & culture item?')) return;
-
-    try {
-      const headers = {};
-      if (authToken) {
-        headers['Authorization'] = `Bearer ${authToken}`;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/${id}`, {
-        method: 'DELETE',
-        headers,
-      });
-
-      if (response.status === 401) {
-        setError('Session expired. Please login again.');
-        setTimeout(() => handleLogout(), 2000);
-        return;
-      }
-
-      if (!response.ok) throw new Error('Failed to delete item');
-      await fetchItems();
-    } catch (err) {
-      setError(err.message);
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleSubmit();
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800">Arts & Culture Management</h1>
-            <p className="text-gray-600 mt-1">Manage cultural events, festivals, and heritage items</p>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8">
+        {/* Header */}
+        <div className="text-center">
+          <div className="mx-auto h-16 w-16 bg-blue-600 rounded-xl flex items-center justify-center mb-4">
+            <svg className="h-10 w-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
           </div>
-          <div className="flex items-center gap-4">
-            {currentUser && (
-              <div className="text-right mr-4">
-                <p className="text-sm font-medium text-gray-800">{currentUser.username}</p>
-                <p className="text-xs text-gray-500">{currentUser.email}</p>
+          <h2 className="text-3xl font-bold text-white">Admin Panel</h2>
+          <p className="mt-2 text-sm text-gray-400">Sign in to access your dashboard</p>
+        </div>
+
+        {/* Login Form */}
+        <div className="bg-gray-800 rounded-2xl shadow-2xl p-8 space-y-6 border border-gray-700">
+          {/* API Error Alert */}
+          {apiError && (
+            <div className="bg-red-900/50 border border-red-500 text-red-200 px-4 py-3 rounded-lg">
+              <p className="text-sm">{apiError}</p>
+            </div>
+          )}
+
+          <div className="space-y-6">
+            {/* Email Field */}
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
+                Email Address
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={formData.email}
+                onChange={handleChange}
+                onKeyPress={handleKeyPress}
+                className={`w-full px-4 py-3 bg-gray-900 border ${
+                  errors.email ? 'border-red-500' : 'border-gray-700'
+                } rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200`}
+                placeholder="admin@example.com"
+              />
+              {errors.email && (
+                <p className="mt-1 text-sm text-red-500">{errors.email}</p>
+              )}
+            </div>
+
+            {/* Password Field */}
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-300 mb-2">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  onKeyPress={handleKeyPress}
+                  className={`w-full px-4 py-3 bg-gray-900 border ${
+                    errors.password ? 'border-red-500' : 'border-gray-700'
+                  } rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200`}
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-300 focus:outline-none"
+                >
+                  {showPassword ? (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    </svg>
+                  ) : (
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  )}
+                </button>
               </div>
-            )}
+              {errors.password && (
+                <p className="mt-1 text-sm text-red-500">{errors.password}</p>
+              )}
+            </div>
+
+            {/* Remember Me & Forgot Password */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center">
+                <input
+                  id="remember-me"
+                  name="remember-me"
+                  type="checkbox"
+                  className="h-4 w-4 bg-gray-900 border-gray-700 rounded text-blue-600 focus:ring-blue-500 focus:ring-2"
+                />
+                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-300">
+                  Remember me
+                </label>
+              </div>
+              <a href="#" className="text-sm font-medium text-blue-500 hover:text-blue-400 transition duration-200">
+                Forgot password?
+              </a>
+            </div>
+
+            {/* Submit Button */}
             <button
-              onClick={openCreateModal}
-              className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition"
+              onClick={handleSubmit}
+              disabled={isLoading}
+              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition duration-200"
             >
-              <Plus size={20} />
-              Add Item
-            </button>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition"
-            >
-              <LogOut size={20} />
-              Logout
+              {isLoading ? (
+                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+              ) : (
+                'Sign In'
+              )}
             </button>
           </div>
         </div>
-
-        {error && !showModal && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex justify-between items-center">
-            <span>{error}</span>
-            <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
-              <X size={18} />
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="text-center py-12">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-purple-600 border-r-transparent"></div>
-            <p className="mt-2 text-gray-600">Loading items...</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-lg shadow overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-gray-100">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Photo</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Title (EN)</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tag</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {itemsList.length === 0 ? (
-                  <tr>
-                    <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
-                      No arts & culture items found. Click "Add Item" to create one.
-                    </td>
-                  </tr>
-                ) : (
-                  itemsList.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <img
-                          src={`http://localhost:5000/${item.photo}`}
-                          alt={item.title_en}
-                          className="w-20 h-20 object-cover rounded-lg shadow-sm"
-                          onError={(e) => e.target.src = 'https://via.placeholder.com/80'}
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900 max-w-md">{item.title_en}</div>
-                        {item.subtitle_en && (
-                          <div className="text-xs text-gray-500 mt-1">{item.subtitle_en}</div>
-                        )}
-                        {item.tag_en && (
-                          <span className="inline-block bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded mt-2">
-                            {item.tag_en}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{item.tag_en || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
-                        {new Date(item.date).toLocaleDateString('en-US', { 
-                          year: 'numeric', 
-                          month: 'short', 
-                          day: 'numeric' 
-                        })}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => openEditModal(item)}
-                            className="text-blue-600 hover:text-blue-800 p-2 hover:bg-blue-50 rounded transition"
-                          >
-                            <Edit2 size={18} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="text-red-600 hover:text-red-800 p-2 hover:bg-red-50 rounded transition"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {showModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-gray-800">
-                  {editingItem ? 'Edit Arts & Culture Item' : 'Add New Item'}
-                </h2>
-                <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600">
-                  <X size={24} />
-                </button>
-              </div>
-
-              <div className="p-6">
-                {error && (
-                  <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    {error}
-                  </div>
-                )}
-
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Photo *</label>
-                  <div className="flex items-start gap-4">
-                    {photoPreview && (
-                      <img src={photoPreview} alt="Preview" className="w-40 h-40 object-cover rounded-lg border-2 border-gray-200 shadow-sm" />
-                    )}
-                    <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-8 cursor-pointer hover:border-purple-500 transition min-h-[160px]">
-                      <ImagePlus size={48} className="text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-600 font-medium">
-                        {photoFile ? photoFile.name : 'Click to upload photo'}
-                      </span>
-                      <span className="text-xs text-gray-400 mt-1">
-                        JPG, PNG, GIF, WEBP (max 10MB)
-                      </span>
-                      <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Title (English) *
-                    </label>
-                    <input
-                      type="text" name="title_en" value={formData.title_en}
-                      onChange={handleInputChange}
-                      placeholder="Enter title in English"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Title (Nepali) *
-                    </label>
-                    <input
-                      type="text" name="title_np" value={formData.title_np}
-                      onChange={handleInputChange}
-                      placeholder="नेपालीमा शीर्षक प्रविष्ट गर्नुहोस्"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Subtitle (English)
-                    </label>
-                    <input
-                      type="text" name="subtitle_en" value={formData.subtitle_en}
-                      onChange={handleInputChange}
-                      placeholder="Optional subtitle"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Subtitle (Nepali)
-                    </label>
-                    <input
-                      type="text" name="subtitle_np" value={formData.subtitle_np}
-                      onChange={handleInputChange}
-                      placeholder="वैकल्पिक उपशीर्षक"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Tag (English)
-                    </label>
-                    <input
-                      type="text" name="tag_en" value={formData.tag_en}
-                      onChange={handleInputChange}
-                      placeholder="e.g., Festival, Heritage, Music"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Tag (Nepali)
-                    </label>
-                    <input
-                      type="text" name="tag_np" value={formData.tag_np}
-                      onChange={handleInputChange}
-                      placeholder="जस्तै: पर्व, सम्पदा, संगीत"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Event/Published Date *
-                  </label>
-                  <input
-                    type="date" name="date" value={formData.date}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  />
-                </div>
-
-                <div className="flex gap-3 justify-end pt-4 border-t">
-                  <button
-                    onClick={() => setShowModal(false)}
-                    className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleSubmit}
-                    disabled={submitting}
-                    className="flex items-center gap-2 px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition disabled:bg-purple-300"
-                  >
-                    {submitting ? (
-                      <>
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent"></div>
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save size={18} />
-                        {editingItem ? 'Update Item' : 'Create Item'}
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

@@ -1,8 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Save, ImagePlus } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Save, ImagePlus, LogOut } from 'lucide-react';
 
 const API_BASE_URL = 'http://localhost:5000/api/news';
-
+// Helper function to build correct image URL from stored full path
+const getImageUrl = (imagePath) => {
+  if (!imagePath) return '';
+  // Extract filename from Windows (\) or Unix (/) full path
+  const filename = imagePath.split('\\').pop().split('/').pop();
+  return `http://localhost:5000/news/${filename}`;
+};
 export default function NewsManagement() {
   const [newsList, setNewsList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,10 +24,34 @@ export default function NewsManagement() {
   const [imagePreview, setImagePreview] = useState(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authToken, setAuthToken] = useState(null);
 
   useEffect(() => {
+    // Get token and user from localStorage
+    const token = localStorage.getItem('token');
+    const userStr = localStorage.getItem('user');
+    
+    if (token) {
+      setAuthToken(token);
+    }
+    
+    if (userStr) {
+      try {
+        setCurrentUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Failed to parse user data');
+      }
+    }
+    
     fetchNews();
   }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = '/kalpaadmin'; // Redirect to login page
+  };
 
   const fetchNews = async () => {
     try {
@@ -77,7 +107,7 @@ export default function NewsManagement() {
       publishedAt: news.publishedAt ? news.publishedAt.split('T')[0] : new Date().toISOString().split('T')[0],
     });
     setImageFile(null);
-    setImagePreview(news.image ? `http://localhost:5000/${news.image}` : null);
+    setImagePreview(news.image ? getImageUrl(news.image) : null);
     setShowModal(true);
     setError('');
   };
@@ -115,7 +145,22 @@ export default function NewsManagement() {
       const url = editingNews ? `${API_BASE_URL}/${editingNews.id}` : API_BASE_URL;
       const method = editingNews ? 'PUT' : 'POST';
 
-      const response = await fetch(url, { method, body: formDataToSend });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: formDataToSend,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -135,7 +180,22 @@ export default function NewsManagement() {
     if (!window.confirm('Are you sure you want to delete this news article?')) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/${id}`, { method: 'DELETE' });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/${id}`, {
+        method: 'DELETE',
+        headers,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
+
       if (!response.ok) throw new Error('Failed to delete news');
       await fetchNews();
     } catch (err) {
@@ -147,19 +207,40 @@ export default function NewsManagement() {
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold text-gray-800">News Management</h1>
-          <button
-            onClick={openCreateModal}
-            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
-          >
-            <Plus size={20} />
-            Add News
-          </button>
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800">News Management</h1>
+            <p className="text-gray-600 mt-1">Manage news articles and breaking stories</p>
+          </div>
+          <div className="flex items-center gap-4">
+            {currentUser && (
+              <div className="text-right mr-4">
+                <p className="text-sm font-medium text-gray-800">{currentUser.username}</p>
+                <p className="text-xs text-gray-500">{currentUser.email}</p>
+              </div>
+            )}
+            <button
+              onClick={openCreateModal}
+              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
+            >
+              <Plus size={20} />
+              Add News
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition"
+            >
+              <LogOut size={20} />
+              Logout
+            </button>
+          </div>
         </div>
 
         {error && !showModal && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex justify-between items-center">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
+              <X size={18} />
+            </button>
           </div>
         )}
 
@@ -192,14 +273,14 @@ export default function NewsManagement() {
                     <tr key={news.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <img
-                          src={`http://localhost:5000/${news.image}`}
+                          src={getImageUrl(news.image)}
                           alt={news.title_en}
-                          className="w-16 h-16 object-cover rounded"
-                          onError={(e) => e.target.src = 'https://via.placeholder.com/64'}
+                          className="w-16 h-16 object-cover rounded-lg shadow-sm"
+                          onError={(e) => e.target.src = ''}
                         />
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900">{news.title_en}</div>
+                        <div className="text-sm font-medium text-gray-900 max-w-md">{news.title_en}</div>
                         {news.badge_en && (
                           <span className="inline-block bg-red-100 text-red-800 text-xs px-2 py-1 rounded mt-1">
                             {news.badge_en}
@@ -208,19 +289,23 @@ export default function NewsManagement() {
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">{news.category_en || '-'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">
-                        {new Date(news.publishedAt).toLocaleDateString()}
+                        {new Date(news.publishedAt).toLocaleDateString('en-US', { 
+                          year: 'numeric', 
+                          month: 'short', 
+                          day: 'numeric' 
+                        })}
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex gap-2">
                           <button
                             onClick={() => openEditModal(news)}
-                            className="text-blue-600 hover:text-blue-800 p-2 hover:bg-blue-50 rounded"
+                            className="text-blue-600 hover:text-blue-800 p-2 hover:bg-blue-50 rounded transition"
                           >
                             <Edit2 size={18} />
                           </button>
                           <button
                             onClick={() => handleDelete(news.id)}
-                            className="text-red-600 hover:text-red-800 p-2 hover:bg-red-50 rounded"
+                            className="text-red-600 hover:text-red-800 p-2 hover:bg-red-50 rounded transition"
                           >
                             <Trash2 size={18} />
                           </button>
@@ -257,12 +342,19 @@ export default function NewsManagement() {
                   <label className="block text-sm font-medium text-gray-700 mb-2">News Image *</label>
                   <div className="flex items-start gap-4">
                     {imagePreview && (
-                      <img src={imagePreview} alt="Preview" className="w-32 h-32 object-cover rounded border" />
+                      <img 
+                        src={imagePreview} 
+                        alt="Preview" 
+                        className="w-32 h-32 object-cover rounded-lg border-2 border-gray-200 shadow-sm" 
+                      />
                     )}
-                    <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-blue-500 transition">
+                    <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-blue-500 transition min-h-[128px]">
                       <ImagePlus size={40} className="text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-600">
+                      <span className="text-sm text-gray-600 font-medium">
                         {imageFile ? imageFile.name : 'Click to upload image'}
+                      </span>
+                      <span className="text-xs text-gray-400 mt-1">
+                        JPG, PNG, GIF, WEBP (max 10MB)
                       </span>
                       <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
                     </label>
@@ -293,7 +385,7 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Title (English) *</label>
                     <input
                       type="text" name="title_en" value={formData.title_en}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="Enter news title"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -301,7 +393,7 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Title (Nepali) *</label>
                     <input
                       type="text" name="title_np" value={formData.title_np}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="समाचार शीर्षक"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -312,7 +404,7 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Subtitle (English)</label>
                     <input
                       type="text" name="subtitle_en" value={formData.subtitle_en}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="Brief summary"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -320,7 +412,7 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Subtitle (Nepali)</label>
                     <input
                       type="text" name="subtitle_np" value={formData.subtitle_np}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="संक्षिप्त सारांश"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -332,6 +424,7 @@ export default function NewsManagement() {
                     <textarea
                       name="description_en" value={formData.description_en}
                       onChange={handleInputChange} rows="6"
+                      placeholder="Full news content..."
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -340,6 +433,7 @@ export default function NewsManagement() {
                     <textarea
                       name="description_np" value={formData.description_np}
                       onChange={handleInputChange} rows="6"
+                      placeholder="पूर्ण समाचार सामग्री..."
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -358,18 +452,18 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Category (Nepali)</label>
                     <input
                       type="text" name="category_np" value={formData.category_np}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="राजनीति, खेलकुद, आदि"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 mb-6">
+                <div className="grid grid-cols-2 gap-4 mb-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Tag (English)</label>
                     <input
                       type="text" name="tag_en" value={formData.tag_en}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="trending, exclusive, etc."
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -377,7 +471,7 @@ export default function NewsManagement() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Tag (Nepali)</label>
                     <input
                       type="text" name="tag_np" value={formData.tag_np}
-                      onChange={handleInputChange}
+                      onChange={handleInputChange} placeholder="ट्रेन्डिङ, विशेष, आदि"
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
@@ -392,7 +486,7 @@ export default function NewsManagement() {
                   />
                 </div>
 
-                <div className="flex gap-3 justify-end">
+                <div className="flex gap-3 justify-end pt-4 border-t">
                   <button
                     onClick={() => setShowModal(false)}
                     className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition"
@@ -412,7 +506,7 @@ export default function NewsManagement() {
                     ) : (
                       <>
                         <Save size={18} />
-                        {editingNews ? 'Update' : 'Create'}
+                        {editingNews ? 'Update News' : 'Create News'}
                       </>
                     )}
                   </button>

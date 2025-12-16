@@ -16,8 +16,12 @@ const homeRoutes = require('./src/routes/homeRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 const path = require('path');
 // Serve static files (images, frontend, etc.)
+// app.use('/interviews', express.static(path.join(__dirname, 'public', 'interviews')));
 app.use('/arts', express.static(path.join(__dirname, 'public', 'arts')));
+app.use('/main', express.static(path.join(__dirname, 'public', 'main')));
+// app.use('/news', express.static(path.join(__dirname, 'public/news')));
 app.use(express.static('public'));
+
 // app.use('/main', express.static(path.join(__dirname, 'public/main')));
 // app.use('/public', express.static((path.join(__dirname, 'public/uploads'),
 // {
@@ -31,7 +35,8 @@ app.use(express.static('public'));
 //     res.set('Expires', '0');
 //   }
 // })));
-app.use(express.static(path.join(__dirname, 'public')));
+
+
 app.use(cors());
 // app.use('/uploads', express.static('uploads'));
 // Only parse JSON for routes that send pure JSON (we'll handle multipart separately in routes)

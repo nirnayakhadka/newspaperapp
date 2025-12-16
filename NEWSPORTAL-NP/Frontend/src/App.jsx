@@ -22,10 +22,9 @@ import SocialManagement from './admincomponents/pages/SocialManagement.jsx';
 import HomeManagement from './admincomponents/pages/HomeManagement.jsx';
 import { Navigate } from 'react-router-dom';
 import authService from './utils/authService.js';
-// Optional: Create this component if you want content on the base /kalpaadmin/dashboard
+
 // import DashboardHome from './admincomponents/pages/DashboardHome.jsx';
 
-// Layout wrappers remain the same
 function PublicLayout({ children }) {
   return (
     <div className="min-h-screen flex flex-col">
@@ -38,7 +37,6 @@ function PublicLayout({ children }) {
     </div>
   );
 }
-
 function AdminLayout({ children }) {
   return (
     <div className="min-h-screen">
@@ -46,7 +44,6 @@ function AdminLayout({ children }) {
     </div>
   );
 }
-
 function App() {
   return (
     <Router>

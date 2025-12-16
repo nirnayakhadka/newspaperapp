@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Save, ImagePlus, MessageSquare } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Save, ImagePlus, MessageSquare, LogOut } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:5000/api/interviews'; // Adjust to your backend URL
+const API_BASE_URL = 'http://localhost:5000/api/interviews';
 
 export default function InterviewManagement() {
   const [interviewsList, setInterviewsList] = useState([]);
@@ -23,10 +23,42 @@ export default function InterviewManagement() {
   const [imagePreview, setImagePreview] = useState(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authToken, setAuthToken] = useState(null);
+
+  // Helper function to get correct image URL from stored full path
+  const getImageUrl = (imagePath) => {
+    if (!imagePath) return '';
+    // Extract filename from Windows or Linux full path
+    const filename = imagePath.split('\\').pop().split('/').pop();
+    return `http://localhost:5000/interviews/${filename}`;
+  };
 
   useEffect(() => {
+    // Get token and user from localStorage
+    const token = localStorage.getItem('token');
+    const userStr = localStorage.getItem('user');
+    
+    if (token) {
+      setAuthToken(token);
+    }
+    
+    if (userStr) {
+      try {
+        setCurrentUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Failed to parse user data');
+      }
+    }
+    
     fetchInterviews();
   }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = '/kalpaadmin'; // Redirect to login page
+  };
 
   const fetchInterviews = async () => {
     try {
@@ -89,7 +121,7 @@ export default function InterviewManagement() {
       date: interview.date || new Date().toISOString().split('T')[0],
     });
     setImageFile(null);
-    setImagePreview(interview.image ? `http://localhost:5000/${interview.image}` : null);
+    setImagePreview(interview.image ? getImageUrl(interview.image) : null);
     setShowModal(true);
     setError('');
   };
@@ -127,7 +159,22 @@ export default function InterviewManagement() {
       const url = editingInterview ? `${API_BASE_URL}/${editingInterview.id}` : API_BASE_URL;
       const method = editingInterview ? 'PUT' : 'POST';
 
-      const response = await fetch(url, { method, body: formDataToSend });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: formDataToSend,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -147,7 +194,22 @@ export default function InterviewManagement() {
     if (!window.confirm('Are you sure you want to delete this interview?')) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/${id}`, { method: 'DELETE' });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/${id}`, {
+        method: 'DELETE',
+        headers,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
+
       if (!response.ok) throw new Error('Failed to delete interview');
       await fetchInterviews();
     } catch (err) {
@@ -163,18 +225,36 @@ export default function InterviewManagement() {
             <h1 className="text-3xl font-bold text-gray-800">Interview Management</h1>
             <p className="text-gray-600 mt-1">Manage interviews with public figures and experts</p>
           </div>
-          <button
-            onClick={openCreateModal}
-            className="flex items-center gap-2 bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-700 transition"
-          >
-            <Plus size={20} />
-            Add Interview
-          </button>
+          <div className="flex items-center gap-4">
+            {currentUser && (
+              <div className="text-right mr-4">
+                <p className="text-sm font-medium text-gray-800">{currentUser.username}</p>
+                <p className="text-xs text-gray-500">{currentUser.email}</p>
+              </div>
+            )}
+            <button
+              onClick={openCreateModal}
+              className="flex items-center gap-2 bg-teal-600 text-white px-4 py-2 rounded-lg hover:bg-teal-700 transition"
+            >
+              <Plus size={20} />
+              Add Interview
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition"
+            >
+              <LogOut size={20} />
+              Logout
+            </button>
+          </div>
         </div>
 
         {error && !showModal && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex justify-between items-center">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
+              <X size={18} />
+            </button>
           </div>
         )}
 
@@ -207,10 +287,10 @@ export default function InterviewManagement() {
                     <tr key={interview.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <img
-                          src={`http://localhost:5000/${interview.image}`}
+                          src={getImageUrl(interview.image)}
                           alt={interview.title_en}
                           className="w-16 h-16 object-cover rounded-lg shadow-sm"
-                          onError={(e) => e.target.src = 'https://via.placeholder.com/64'}
+                          onError={(e) => e.target.src = ''}
                         />
                       </td>
                       <td className="px-6 py-4">
@@ -231,7 +311,7 @@ export default function InterviewManagement() {
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{interview.tag_en || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-gray- SIX">{interview.tag_en || '-'}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">
                         {new Date(interview.date).toLocaleDateString('en-US', { 
                           year: 'numeric', 
@@ -294,7 +374,7 @@ export default function InterviewManagement() {
                         className="w-32 h-32 object-cover rounded-lg border-2 border-gray-200 shadow-sm" 
                       />
                     )}
-                    <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-teal-500 transition">
+                    <label className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-teal-500 transition min-h-[128px]">
                       <ImagePlus size={40} className="text-gray-400 mb-2" />
                       <span className="text-sm text-gray-600 font-medium">
                         {imageFile ? imageFile.name : 'Click to upload image'}

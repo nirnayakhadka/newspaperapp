@@ -273,10 +273,10 @@ export default function ArtsCultureManagement() {
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <img
-                          src={`http://localhost:5000${item.photo}`}
+                          src={`http://localhost:5000/${item.photo}`}
                           alt={item.title_en}
                           className="w-20 h-20 object-cover rounded-lg shadow-sm"
-                          onError={(e) => e.target.src = ''}
+                          onError={(e) => e.target.src = 'https://via.placeholder.com/80'}
                         />
                       </td>
                       <td className="px-6 py-4">

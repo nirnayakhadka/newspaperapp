@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, X, Save, ImagePlus, MoreHorizontal } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Save, ImagePlus, MoreHorizontal, LogOut } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:5000/api/more'; // Adjust to your backend URL
+const API_BASE_URL = 'http://localhost:5000/api/more';
 
 export default function MoreManagement() {
   const [itemsList, setItemsList] = useState([]);
@@ -23,10 +23,41 @@ export default function MoreManagement() {
   const [imagePreview, setImagePreview] = useState(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authToken, setAuthToken] = useState(null);
+
+  // Helper function to extract filename and build correct public URL
+  const getImageUrl = (imagePath) => {
+    if (!imagePath) return '';
+    // Handles both Windows (\) and Unix (/) paths
+    const filename = imagePath.split('\\').pop().split('/').pop();
+    return `http://localhost:5000/more/${filename}`;
+  };
 
   useEffect(() => {
+    const token = localStorage.getItem('token');
+    const userStr = localStorage.getItem('user');
+    
+    if (token) {
+      setAuthToken(token);
+    }
+    
+    if (userStr) {
+      try {
+        setCurrentUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Failed to parse user data');
+      }
+    }
+    
     fetchItems();
   }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = '/kalpaadmin';
+  };
 
   const fetchItems = async () => {
     try {
@@ -89,7 +120,7 @@ export default function MoreManagement() {
       date: item.date || new Date().toISOString().split('T')[0],
     });
     setImageFile(null);
-    setImagePreview(item.image ? `http://localhost:5000/${item.image}` : null);
+    setImagePreview(item.image ? getImageUrl(item.image) : null);
     setShowModal(true);
     setError('');
   };
@@ -127,7 +158,22 @@ export default function MoreManagement() {
       const url = editingItem ? `${API_BASE_URL}/${editingItem.id}` : API_BASE_URL;
       const method = editingItem ? 'PUT' : 'POST';
 
-      const response = await fetch(url, { method, body: formDataToSend });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: formDataToSend,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -147,7 +193,22 @@ export default function MoreManagement() {
     if (!window.confirm('Are you sure you want to delete this item?')) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/${id}`, { method: 'DELETE' });
+      const headers = {};
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${API_BASE_URL}/${id}`, {
+        method: 'DELETE',
+        headers,
+      });
+
+      if (response.status === 401) {
+        setError('Session expired. Please login again.');
+        setTimeout(() => handleLogout(), 2000);
+        return;
+      }
+
       if (!response.ok) throw new Error('Failed to delete item');
       await fetchItems();
     } catch (err) {
@@ -163,18 +224,36 @@ export default function MoreManagement() {
             <h1 className="text-3xl font-bold text-gray-800">More Content Management</h1>
             <p className="text-gray-600 mt-1">Manage lifestyle, travel, food, environment & more</p>
           </div>
-          <button
-            onClick={openCreateModal}
-            className="flex items-center gap-2 bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition"
-          >
-            <Plus size={20} />
-            Add Content
-          </button>
+          <div className="flex items-center gap-4">
+            {currentUser && (
+              <div className="text-right mr-4">
+                <p className="text-sm font-medium text-gray-800">{currentUser.username}</p>
+                <p className="text-xs text-gray-500">{currentUser.email}</p>
+              </div>
+            )}
+            <button
+              onClick={openCreateModal}
+              className="flex items-center gap-2 bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition"
+            >
+              <Plus size={20} />
+              Add Content
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition"
+            >
+              <LogOut size={20} />
+              Logout
+            </button>
+          </div>
         </div>
 
         {error && !showModal && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 flex justify-between items-center">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="text-red-700 hover:text-red-900">
+              <X size={18} />
+            </button>
           </div>
         )}
 
@@ -207,10 +286,10 @@ export default function MoreManagement() {
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <img
-                          src={`http://localhost:5000/${item.image}`}
+                          src={getImageUrl(item.image)}
                           alt={item.title_en}
                           className="w-20 h-20 object-cover rounded-lg shadow-sm"
-                          onError={(e) => e.target.src = 'https://via.placeholder.com/80'}
+                          onError={(e) => e.target.src = ''}
                         />
                       </td>
                       <td className="px-6 py-4">
@@ -307,6 +386,7 @@ export default function MoreManagement() {
                   </div>
                 </div>
 
+                {/* Rest of the form remains unchanged */}
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">

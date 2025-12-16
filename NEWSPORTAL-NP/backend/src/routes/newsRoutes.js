@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const authMiddleware = require('../middleware/auth'); // Authentication middleware
 // Ensure upload directory exists
-const uploadDir = 'uploads/news';
+const uploadDir = 'public/news';
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

@@ -8,7 +8,7 @@ const Main = require('../models/Main');
 const authMiddleware = require('../middleware/auth');
 
 // Ensure upload directory exists
-const uploadDir = path.join(__dirname, '../public/main');
+const uploadDir = path.join(__dirname, '../../public/main');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

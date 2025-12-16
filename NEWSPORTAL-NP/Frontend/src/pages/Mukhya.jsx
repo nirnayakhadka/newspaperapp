@@ -58,7 +58,12 @@ export default function Mukhya() {
           return formatNepaliDate(dateStr);
         };
 
-        const getImageUrl = (img) => img ? `http://localhost:5000${img}` : "https://images.unsplash.com/photo-1504711437106-49d2247f5800?w=800&h=600&fit=crop";
+        const getImageUrl = (img) => {
+          if (!img) return "https://images.unsplash.com/photo-1504711437106-49d2247f5800?w=800&h=600&fit=crop";
+          // Extract filename from full path (handles Windows \ and Unix /)
+          const filename = img.split('\\').pop().split('/').pop();
+          return `http://localhost:5000/main/${filename}`;
+        };
 
         // 1. Main Featured Story (Latest)
         if (articles[0]) {
